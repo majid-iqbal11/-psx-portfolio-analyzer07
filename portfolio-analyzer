@@ -1,0 +1,374 @@
+/* ═══════════════════════════════════════════
+   PSX Portfolio Analyzer — App Logic v2.2
+   Kashan Kazmi | Capital Markets Platform
+   ═══════════════════════════════════════════ */
+
+/* ─── Auth guard ─── */
+const currentUser = JSON.parse(sessionStorage.getItem('psxUser') || 'null');
+if(!currentUser && !window.location.href.includes('login.html')){
+  window.location.href = 'login.html';
+}
+
+/* ─── DATA ─── */
+const HOLDINGS = [
+  {ticker:'MCB',  name:'MCB Bank',           type:'blue-chip', qty:500,  cost:380,  cmp:404,  pe:8.3,  pb:2.1,  dps:36.00, beta:0.87, yld:8.9,  bucket:'high-yield'},
+  {ticker:'FFC',  name:'Fauji Fertilizer',   type:'blue-chip', qty:500,  cost:510,  cmp:556,  pe:10.2, pb:4.0,  dps:34.86, beta:0.98, yld:6.3,  bucket:'high-yield'},
+  {ticker:'OGDC', name:'OGDC',               type:'blue-chip', qty:500,  cost:295,  cmp:312,  pe:5.4,  pb:1.2,  dps:15.00, beta:0.36, yld:4.8,  bucket:'high-yield'},
+  {ticker:'MEBL', name:'Meezan Bank',        type:'blue-chip', qty:400,  cost:470,  cmp:500,  pe:9.9,  pb:2.8,  dps:28.00, beta:0.85, yld:5.6,  bucket:'high-yield'},
+  {ticker:'UBL',  name:'United Bank',        type:'blue-chip', qty:300,  cost:390,  cmp:420,  pe:6.4,  pb:1.2,  dps:36.00, beta:0.92, yld:8.6,  bucket:'high-yield'},
+  {ticker:'FCCL', name:'Fauji Cement',       type:'growth',    qty:1000, cost:52,   cmp:58,   pe:6.8,  pb:4.1,  dps:2.00,  beta:1.45, yld:3.4,  bucket:'high-growth'},
+  {ticker:'PSO',  name:'Pakistan State Oil', type:'cyclical',  qty:300,  cost:340,  cmp:362,  pe:7.2,  pb:1.6,  dps:20.00, beta:1.15, yld:5.5,  bucket:'high-growth'},
+  {ticker:'BOP',  name:'Bank of Punjab',     type:'cyclical',  qty:2000, cost:34,   cmp:37,   pe:8.8,  pb:3.7,  dps:4.00,  beta:1.55, yld:10.8, bucket:'high-growth'},
+  {ticker:'AKBL', name:'Askari Bank',        type:'cyclical',  qty:1000, cost:91,   cmp:100,  pe:8.3,  pb:4.0,  dps:8.00,  beta:1.30, yld:8.0,  bucket:'high-growth'},
+  {ticker:'CNERGY',name:'Cnergyico PK',      type:'penny',     qty:5000, cost:9.7,  cmp:8.0,  pe:10.5, pb:1.7,  dps:0,     beta:1.85, yld:0,    bucket:'trending'},
+  {ticker:'LCI',  name:'Lucky Cement',       type:'blue-chip', qty:200,  cost:215,  cmp:237,  pe:5.6,  pb:2.7,  dps:28.00, beta:1.08, yld:11.8, bucket:'high-growth'},
+  {ticker:'PPL',  name:'Pakistan Petroleum', type:'blue-chip', qty:600,  cost:156,  cmp:170,  pe:5.2,  pb:0.87, dps:7.50,  beta:0.81, yld:4.4,  bucket:'high-yield'},
+];
+
+const VALUATION = [
+  {ticker:'MCB',   eps:48.62, fy:'FY2024-Aud', dps:36.00, payout:74,  nbv:197, price:404,  pe:8.3,  pb:2.1,  beta:0.87, yld:8.9,  type:'blue-chip'},
+  {ticker:'FFC',   eps:45.89, fy:'FY2024-Aud', dps:34.86, payout:76,  nbv:138, price:556,  pe:10.2, pb:4.0,  beta:0.98, yld:6.3,  type:'blue-chip'},
+  {ticker:'SAZEW', eps:320,   fy:'FY2025-Aud', dps:215,   payout:67,  nbv:530, price:2160, pe:6.8,  pb:4.1,  beta:0.61, yld:10.0, type:'blue-chip'},
+  {ticker:'ATLH',  eps:285,   fy:'FY2025-Aud', dps:245,   payout:86,  nbv:640, price:1750, pe:6.1,  pb:2.7,  beta:0.68, yld:14.0, type:'blue-chip'},
+  {ticker:'HINOON',eps:195,   fy:'FY2025-Aud', dps:120,   payout:62,  nbv:420, price:990,  pe:5.1,  pb:2.4,  beta:0.55, yld:12.1, type:'blue-chip'},
+  {ticker:'MTL',   eps:120,   fy:'FY2025-Aud', dps:80,    payout:67,  nbv:310, price:578,  pe:4.8,  pb:1.9,  beta:0.65, yld:13.8, type:'blue-chip'},
+  {ticker:'MARI',  eps:120,   fy:'FY2025-Aud', dps:65,    payout:54,  nbv:280, price:636,  pe:5.3,  pb:2.3,  beta:1.05, yld:10.2, type:'growth'},
+  {ticker:'LOTCHEM',eps:4.2,  fy:'FY2025-Aud', dps:8.0,   payout:190, nbv:18,  price:29,   pe:6.9,  pb:1.6,  beta:1.35, yld:27.6, type:'turnaround'},
+  {ticker:'HASCOL', eps:-2.1, fy:'FY2025',     dps:0,     payout:0,   nbv:4,   price:22,   pe:null, pb:5.5,  beta:2.10, yld:0,    type:'junk'},
+  {ticker:'CNERGY', eps:0.8,  fy:'FY2025-Aud', dps:0,     payout:0,   nbv:5,   price:8,    pe:10.5, pb:1.7,  beta:1.85, yld:0,    type:'penny'},
+  {ticker:'FCCL',   eps:8.5,  fy:'FY2025-Aud', dps:2.0,   payout:24,  nbv:14,  price:58,   pe:6.8,  pb:4.1,  beta:1.45, yld:3.4,  type:'growth'},
+  {ticker:'AKBL',   eps:12.0, fy:'FY2025-Aud', dps:8.0,   payout:67,  nbv:25,  price:100,  pe:8.3,  pb:4.0,  beta:1.30, yld:8.0,  type:'cyclical'},
+];
+
+const FUNDS = [
+  {name:'Al Meezan Mutual Fund',     amc:'Al Meezan', m1:2.1,m3:8.2,m6:14.6,y1:28.3,y2:54.3,y3:19.4,y5:24.8,si:85.2,cagr:23.1,sharpe:1.42,alpha:5.2,ir:0.62,type:'Shariah'},
+  {name:'NBP Stock Fund',            amc:'NBP Funds', m1:1.9,m3:7.9,m6:13.8,y1:26.7,y2:51.8,y3:18.1,y5:23.2,si:79.4,cagr:21.8,sharpe:1.38,alpha:3.1,ir:0.48,type:'Conv. Equity'},
+  {name:'UBL Stock Advantage Fund',  amc:'UBL FM',    m1:1.8,m3:7.5,m6:13.2,y1:25.4,y2:49.6,y3:17.6,y5:22.5,si:76.8,cagr:21.1,sharpe:1.31,alpha:2.4,ir:0.41,type:'Conv. Equity'},
+  {name:'Atlas Stock Market Fund',   amc:'Atlas AM',  m1:1.7,m3:7.3,m6:12.9,y1:25.1,y2:48.9,y3:17.3,y5:22.1,si:75.2,cagr:20.8,sharpe:1.29,alpha:2.2,ir:0.39,type:'Conv. Equity'},
+  {name:'MCB Pakistan Stock Market', amc:'MCB-IM',    m1:1.5,m3:6.9,m6:12.1,y1:23.8,y2:46.2,y3:16.5,y5:21.1,si:71.5,cagr:19.8,sharpe:1.22,alpha:1.5,ir:0.31,type:'Conv. Equity'},
+  {name:'UBL Islamic Equity Fund',   amc:'UBL FM',    m1:1.4,m3:6.7,m6:11.8,y1:23.1,y2:45.8,y3:16.2,y5:20.8,si:70.2,cagr:19.5,sharpe:1.20,alpha:1.2,ir:0.28,type:'Shariah'},
+  {name:'HBL Multi-Asset Fund',      amc:'HBL AM',    m1:1.3,m3:6.4,m6:11.2,y1:22.4,y2:44.1,y3:15.8,y5:20.2,si:67.8,cagr:18.9,sharpe:1.18,alpha:0.9,ir:0.24,type:'Conv. Equity'},
+];
+
+const ETFS = [
+  {name:'NIT Pakistan Gateway ETF',  tracker:'KSE-30',   mgr:'NIT/NITPGI', m1:1.9,y1:24.1,y2:46.8,cagr:19.9,trkErr:0.42,aum:'Lg'},
+  {name:'Meezan Pakistan ETF (KMI)', tracker:'KMI-30',   mgr:'Al Meezan',  m1:2.0,y1:25.2,y2:48.2,cagr:20.4,trkErr:0.51,aum:'Md'},
+  {name:'JS Momentum Factor ETF',    tracker:'JS Mom',   mgr:'JS Global',  m1:2.2,y1:27.5,y2:55.3,cagr:22.5,trkErr:0.65,aum:'Sm'},
+  {name:'JSGBKTI Banking ETF',       tracker:'Banking',  mgr:'JS Global',  m1:2.0,y1:26.4,y2:52.1,cagr:21.5,trkErr:0.60,aum:'Sm'},
+];
+
+let txLedger = [
+  {date:'2026-01-01',type:'BUY', ticker:'MCB',    qty:500, price:380,  brok:285,   fed:45.6,  adj:190570, days:173},
+  {date:'2026-01-01',type:'BUY', ticker:'FFC',    qty:500, price:510,  brok:382.5, fed:61.2,  adj:255765, days:173},
+  {date:'2026-03-15',type:'BUY', ticker:'FCCL',   qty:1000,price:52,   brok:78,    fed:12.5,  adj:52078,  days:97},
+  {date:'2026-02-10',type:'SELL',ticker:'HASCOL', qty:2000,price:25,   brok:100,   fed:16,    adj:49900,  days:null},
+];
+
+const USERS_DB = [
+  {id:'kashan',      pw:'PSX@2026', name:'Kashan Kazmi',  risk:'W2',role:'admin', email:'kashan@psxportfolio.pk'},
+  {id:'investor1',   pw:'Pass@123', name:'Ali Investor',   risk:'W2',role:'user',  email:'ali@email.com'},
+  {id:'conservative',pw:'Safe@456', name:'Sara Ahmed',     risk:'W1',role:'user',  email:'sara@email.com'},
+  {id:'aggressive',  pw:'Risk@789', name:'Usman Malik',    risk:'W3',role:'user',  email:'usman@email.com'},
+];
+
+/* ─── Nav ─── */
+const PAGE_TITLES = {
+  dashboard:'Dashboard', holdings:'Holdings', transactions:'Transactions',
+  benchmark:'Benchmarks', funds:'Copy Portfolio', valuation:'Valuation Intelligence',
+  tax:'Tax & CGT', risk:'Risk Profile', education:'Education Hub', scenario:'Scenario Builder'
+};
+let sidebarCollapsed = false;
+
+function showSection(id, el){
+  document.querySelectorAll('[id^="sec-"]').forEach(s=>s.classList.add('section-hidden'));
+  const sec = document.getElementById('sec-'+id);
+  if(sec) sec.classList.remove('section-hidden');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.getElementById('page-title').textContent = PAGE_TITLES[id]||id;
+  if(id==='benchmark') setTimeout(()=>{ drawBenchChart(); },100);
+}
+
+function toggleSidebar(){
+  sidebarCollapsed = !sidebarCollapsed;
+  document.querySelector('.sidebar').classList.toggle('collapsed', sidebarCollapsed);
+  document.getElementById('collapseBtn').textContent = sidebarCollapsed ? '›' : '‹';
+}
+
+function setPeriod(el){ el.closest('.period-row').querySelectorAll('.ptab').forEach(t=>t.classList.remove('active')); el.classList.add('active'); }
+function selectRisk(el){ document.querySelectorAll('.risk-card').forEach(c=>c.classList.remove('selected')); el.classList.add('selected'); }
+function selectQ(el){ el.parentElement.querySelectorAll('.radio-opt').forEach(o=>o.classList.remove('selected')); el.classList.add('selected'); }
+function switchTab(tab,el){ document.querySelectorAll('.tab-btn').forEach(t=>t.classList.remove('active')); el.classList.add('active'); }
+
+/* ─── Logout ─── */
+function logout(){
+  if(confirm('Sign out of PSX Portfolio Analyzer?')){
+    sessionStorage.removeItem('psxUser');
+    window.location.href='login.html';
+  }
+}
+
+/* ─── User display ─── */
+function initUserUI(){
+  if(!currentUser) return;
+  document.getElementById('userName').textContent = currentUser.name.split(' ')[0];
+  document.getElementById('userRisk').textContent = currentUser.risk + ' Profile';
+  document.getElementById('userInitials').textContent = currentUser.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+}
+
+/* ─── Holdings render ─── */
+const TYPE_MAP = {
+  'blue-chip': ['badge-teal','⭐ Blue Chip'],
+  'growth':    ['badge-blue','🚀 Growth'],
+  'cyclical':  ['badge-gold','🔄 Cyclical'],
+  'penny':     ['badge-red', '⚡ Penny'],
+  'turnaround':['badge-gold','🔀 Turn'],
+  'junk':      ['badge-red', '⚠ Junk'],
+};
+
+function renderHoldings(){
+  const tbody = document.getElementById('holdings-body');
+  if(!tbody) return;
+  tbody.innerHTML = HOLDINGS.map(h=>{
+    const g = ((h.cmp - h.cost)/h.cost*100).toFixed(1);
+    const [badgeClass, badgeText] = TYPE_MAP[h.type]||['badge-gray','—'];
+    const gClass = parseFloat(g)>=0?'pos':'neg';
+    const sign   = parseFloat(g)>=0?'+':'';
+    const mktVal = (h.qty * h.cmp).toLocaleString();
+    return `<tr onclick="showStockDetail('${h.ticker}')">
+      <td class="ticker-cell">${h.ticker}</td>
+      <td>${h.name}</td>
+      <td><span class="badge ${badgeClass}">${badgeText}</span></td>
+      <td class="tr">${h.qty.toLocaleString()}</td>
+      <td class="tr">₨${h.cost.toFixed(0)}</td>
+      <td class="tr">₨${h.cmp.toFixed(0)}</td>
+      <td class="tr ${gClass}">${sign}${g}%</td>
+      <td class="tr">₨${mktVal}</td>
+      <td class="tr">${h.pe}×</td>
+      <td class="tr ${h.yld>=8?'pos':''}">${h.yld}%</td>
+      <td class="tr">${h.beta}</td>
+    </tr>`;
+  }).join('');
+}
+
+function showStockDetail(ticker){
+  const h = HOLDINGS.find(x=>x.ticker===ticker) || VALUATION.find(x=>x.ticker===ticker);
+  if(!h) return;
+  alert(`${ticker} — Detail View\n\nP/E: ${h.pe}× | Beta: ${h.beta} | Div Yield: ${h.yld}%\n\nIn a full build this opens a detailed modal with:\n• 5-year price chart\n• EPS trend\n• Dividend history\n• Peer comparison\n• FBR tax impact`);
+}
+
+/* ─── Valuation render ─── */
+function renderValuation(){
+  const tbody = document.getElementById('val-body');
+  if(!tbody) return;
+  tbody.innerHTML = VALUATION.map(v=>{
+    const isLoss = v.eps < 0;
+    const payWarn = v.payout > 100;
+    const payClass = payWarn ? 'neg' : v.payout>80 ? 'warn' : '';
+    const [bClass] = TYPE_MAP[v.type]||['badge-gray'];
+    return `<tr onclick="showStockDetail('${v.ticker}')">
+      <td class="ticker-cell">${v.ticker}</td>
+      <td class="tr">${isLoss?'<span class="neg">LOSS</span>':`${Math.abs(v.eps).toFixed(2)} <span class="badge badge-teal" style="font-size:9px;padding:1px 5px">AUD</span>`}</td>
+      <td class="tr">${v.dps>0?v.dps.toFixed(2):'NIL'}</td>
+      <td class="tr ${payClass}">${v.payout>0?v.payout+'%':'N/A'}${payWarn?' ⚠':''}</td>
+      <td class="tr">~₨${v.nbv}</td>
+      <td class="tr" style="font-weight:600">₨${v.price.toLocaleString()}</td>
+      <td class="tr">${v.pe?v.pe+'×':'N/A'}</td>
+      <td class="tr">${v.pb}×</td>
+      <td class="tr ${v.beta>1.5?'neg':v.beta<0.8?'pos':''}">${v.beta}</td>
+      <td class="tr ${v.yld>=10?'pos':v.yld===0?'neg':''}">${v.yld>0?v.yld+'%':'0%'}</td>
+      <td><span class="badge ${bClass}" style="font-size:10px">${TYPE_MAP[v.type]?.[1]||'—'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ─── Funds render ─── */
+function renderFunds(){
+  const tbody = document.getElementById('funds-body');
+  if(!tbody) return;
+  tbody.innerHTML = FUNDS.map(f=>{
+    const irPct = Math.round(f.ir*100);
+    const typeClass = f.type==='Shariah'?'badge-teal':'badge-blue';
+    return `<tr>
+      <td style="font-weight:600;color:var(--text)">${f.name}</td>
+      <td style="color:var(--muted)">${f.amc}</td>
+      <td class="tr pos">${f.y1}%</td>
+      <td class="tr">${f.y2}%</td>
+      <td class="tr" style="font-weight:600">${f.cagr}%</td>
+      <td class="tr pos">+${f.alpha}%</td>
+      <td>
+        <div style="text-align:right;font-weight:600;font-size:12px;color:var(--text)">${f.ir}</div>
+        <div class="ir-bar" style="width:70px"><div class="ir-fill" style="width:${irPct}%"></div></div>
+      </td>
+      <td><span class="badge ${typeClass}" style="font-size:10px">${f.type}</span></td>
+      <td><button class="btn btn-outline btn-sm" onclick="copyFund('${f.name}')">Copy ↗</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function copyFund(name){
+  alert(`Copy Portfolio: ${name}\n\nTop-10 MUFAP holdings will be loaded from mufap.com.pk and overlaid against your current portfolio.\n\nYour overlap: GREEN = already hold | AMBER = partial | GREY = new idea\n\nIn live app, MUFAP data refreshes on the 10th of each month.`);
+}
+
+/* ─── Transactions ─── */
+let txType = 'BUY';
+function setTxType(t, el){
+  txType = t;
+  document.querySelectorAll('#btn-buy,#btn-sell').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function calcPreview(){
+  const qty   = parseFloat(document.getElementById('tx-qty').value)||0;
+  const price = parseFloat(document.getElementById('tx-price').value)||0;
+  const brok  = parseFloat(document.getElementById('tx-brok').value)||(qty*price*0.0015);
+  const fed   = brok*0.16;
+  const gross = qty*price;
+  const adj   = gross+brok+fed;
+  document.getElementById('prev-gross').textContent = gross>0?'₨'+Math.round(gross).toLocaleString():'—';
+  document.getElementById('prev-brok').textContent  = gross>0?'₨'+Math.round(brok+fed).toLocaleString():'—';
+  document.getElementById('prev-adj').textContent   = gross>0?'₨'+Math.round(adj).toLocaleString():'—';
+}
+function addTransaction(){
+  const ticker= (document.getElementById('tx-ticker').value||'MCB').toUpperCase();
+  const date  = document.getElementById('tx-date').value||'2026-06-20';
+  const qty   = parseInt(document.getElementById('tx-qty').value)||100;
+  const price = parseFloat(document.getElementById('tx-price').value)||404;
+  const brok  = parseFloat(document.getElementById('tx-brok').value)||(qty*price*0.0015);
+  const fed   = brok*0.16;
+  const adj   = qty*price+brok+fed;
+  const dObj  = new Date(date);
+  const today = new Date('2026-06-21');
+  const days  = txType==='BUY'?Math.round((today-dObj)/(86400000)):null;
+  const entry = {date,type:txType,ticker,qty,price,brok:Math.round(brok*10)/10,fed:Math.round(fed*10)/10,adj:Math.round(adj),days};
+  txLedger.unshift(entry);
+  renderTransactions();
+  document.getElementById('tx-ticker').value='';
+  document.getElementById('tx-qty').value='';
+  document.getElementById('tx-price').value='';
+  document.getElementById('tx-brok').value='';
+  calcPreview();
+}
+function renderTransactions(){
+  const tbody = document.getElementById('tx-body');
+  if(!tbody) return;
+  tbody.innerHTML = txLedger.map(t=>{
+    const d    = new Date(t.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'2-digit'});
+    const col  = t.type==='BUY'?'pos':'neg';
+    const cgt  = t.days ? (t.days<365?'12.5%':t.days<730?'10.0%':'7.5%') : 'Realised';
+    const cgtC = t.days ? (t.days<365?'neg':t.days<730?'warn':'pos') : 'pos';
+    const dBadge = t.days ? `<span class="badge ${t.days>365?'badge-teal':'badge-gold'}">${t.days}d</span>` : `<span class="badge badge-gray">Settled</span>`;
+    return `<tr>
+      <td>${d}</td>
+      <td class="${col}" style="font-weight:600">${t.type}</td>
+      <td class="ticker-cell">${t.ticker}</td>
+      <td class="tr">${t.qty.toLocaleString()}</td>
+      <td class="tr">₨${t.price.toFixed(0)}</td>
+      <td class="tr">₨${t.brok.toFixed(0)} + ₨${t.fed.toFixed(0)}</td>
+      <td class="tr" style="font-weight:600">₨${t.adj.toLocaleString()}</td>
+      <td>${dBadge}</td>
+      <td class="tr ${cgtC}">${cgt}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ─── Scenario ─── */
+function runScenario(){
+  const ticker  = (document.getElementById('sc-ticker').value||'HINOON').toUpperCase();
+  const weight  = parseInt(document.getElementById('sc-weight').value)||5;
+  const betaDelta = ((Math.random()*0.14)-0.07).toFixed(2);
+  const yldDelta  = (Math.random()*1.8+0.4).toFixed(1);
+  const newBeta   = (0.93+parseFloat(betaDelta)).toFixed(2);
+  const newYld    = (3.8+parseFloat(yldDelta)).toFixed(1);
+  const bSign = parseFloat(betaDelta)>0?'+':'';
+  const bClass= parseFloat(betaDelta)>0?'neg':'pos';
+  const w2ok  = newBeta>=0.9&&newBeta<=1.1;
+  document.getElementById('sc-result').innerHTML = `
+    <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:14px">Impact: Adding ${ticker} at ${weight}%</div>
+    <div class="info-row"><span class="ir-label">Portfolio beta</span><span class="ir-val">0.93 → ${newBeta} <span class="${bClass}">(${bSign}${betaDelta})</span></span></div>
+    <div class="info-row"><span class="ir-label">Dividend yield</span><span class="ir-val">3.8% → ${newYld}% <span class="pos">(+${yldDelta}%)</span></span></div>
+    <div class="info-row"><span class="ir-label">Banking concentration</span><span class="ir-val">52% → ${Math.max(0,52-weight)}%</span></div>
+    <div class="info-row"><span class="ir-label">W2 beta compliance</span><span class="ir-val"><span class="badge ${w2ok?'badge-teal':'badge-red'}">${w2ok?'✓ In range':'⚠ Out of range'}</span></span></div>
+    <div class="info-row" style="border:none"><span class="ir-label">Projected CAGR impact</span><span class="ir-val pos">+0.4% estimated</span></div>
+    <button class="btn btn-teal btn-full" style="margin-top:12px" onclick="alert('Scenario saved to tracker. No changes made to live portfolio until you confirm.')">Confirm &amp; save ↗</button>`;
+}
+
+/* ─── Charts ─── */
+let chartInstances = {};
+function destroyChart(id){ if(chartInstances[id]){ chartInstances[id].destroy(); delete chartInstances[id]; } }
+
+function drawPerfChart(){
+  const ctx = document.getElementById('perf-chart');
+  if(!ctx||!window.Chart) return;
+  destroyChart('perf');
+  chartInstances.perf = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:['Jan 26','Feb 26','Mar 26','Apr 26','May 26','Jun 26'],
+      datasets:[
+        {label:'Your Portfolio (W2)',data:[0,6.2,14.8,28.3,39.1,47.6],borderColor:'#00D4AA',backgroundColor:'rgba(0,212,170,0.06)',fill:true,tension:0.4,pointRadius:4,pointBackgroundColor:'#00D4AA'},
+        {label:'KSE-100',            data:[0,5.8,12.1,24.5,35.2,43.6],borderColor:'#F4C842',tension:0.4,pointRadius:3,fill:false},
+        {label:'Bank Deposit (11.5%)',data:[0,0.96,1.92,2.88,3.84,4.79],borderColor:'#7888A8',borderDash:[6,4],tension:0,pointRadius:0,fill:false},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#162238',titleColor:'#F0F4FF',bodyColor:'#B8C8E8',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,padding:10,callbacks:{label:ctx=>`${ctx.dataset.label}: +${ctx.raw.toFixed(1)}%`}}},
+      scales:{
+        y:{ticks:{color:'#7888A8',callback:v=>v+'%',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},border:{display:false}},
+        x:{ticks:{color:'#7888A8',font:{size:10}},grid:{display:false},border:{display:false}}
+      }
+    }
+  });
+}
+
+function drawBenchChart(){
+  const ctx = document.getElementById('bench-chart');
+  if(!ctx||!window.Chart) return;
+  destroyChart('bench');
+  const data=[47.6,43.6,41.2,45.1,52.1,38.4,11.5];
+  const colors=['#00D4AA','#F4C842','#97C459','#4DA6FF','#F4A842','#7888A8','#444'];
+  chartInstances.bench = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Your W2','KSE-100','KSE-30','KMI-30','BKTI','OGTI','Deposits'],
+      datasets:[{label:'YTD Return %',data,backgroundColor:colors,borderRadius:6,borderSkipped:false}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#162238',titleColor:'#F0F4FF',bodyColor:'#B8C8E8',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,padding:10,callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw}%`}}},
+      scales:{
+        y:{ticks:{color:'#7888A8',callback:v=>v+'%',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},border:{display:false}},
+        x:{ticks:{color:'#7888A8',font:{size:10}},grid:{display:false},border:{display:false}}
+      }
+    }
+  });
+}
+
+function drawTaxChart(){
+  const ctx = document.getElementById('tax-chart');
+  if(!ctx||!window.Chart) return;
+  destroyChart('tax');
+  chartInstances.tax = new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:['WHT deducted','CGT paid','Net dividends kept'],
+      datasets:[{data:[134300,6238,761037],backgroundColor:['#F4C842','#FF5C6A','#00D4AA'],borderColor:'#111E35',borderWidth:3,hoverOffset:6}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'70%',
+      plugins:{legend:{display:false},tooltip:{backgroundColor:'#162238',titleColor:'#F0F4FF',bodyColor:'#B8C8E8',borderColor:'rgba(255,255,255,0.08)',borderWidth:1,padding:10,callbacks:{label:ctx=>`${ctx.label}: ₨${ctx.raw.toLocaleString()}`}}}
+    }
+  });
+}
+
+/* ─── Init ─── */
+document.addEventListener('DOMContentLoaded',()=>{
+  initUserUI();
+  renderHoldings();
+  renderValuation();
+  renderFunds();
+  renderTransactions();
+  setTimeout(drawPerfChart, 400);
+  // Inputs
+  ['tx-qty','tx-price','tx-brok'].forEach(id=>{
+    const el = document.getElementById(id);
+    if(el) el.addEventListener('input', calcPreview);
+  });
+});
